@@ -1,9 +1,15 @@
+using AI_Service.Services.Assitant;
+using AI_Service.Services.Assitant.Interfaces;
+using AI_Service.Services.Ollama;
+using AI_Service.Services.Ollama.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using WSTestJSON_API.Data;
 using WSTestJSON_API.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 //builder.Services.AddDbContext<APIDbContext>(options =>
 //    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -40,10 +46,16 @@ builder.Services.AddCors(options =>
 
 });
 
+builder.Services.AddOpenApi();
+builder.Services.Configure<OllamaOptions>(
+    builder.Configuration.GetSection("Ollama")
+);
+
 builder.Services.AddScoped<IjwtService, jwtService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUploadImgService, UploadImgService>();
 builder.Services.AddScoped<IRestorePsw, restorePsw>();
+builder.Services.AddScoped<IAssistantService, AssistantService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
@@ -68,6 +80,13 @@ builder.Services.AddAuthorization(options =>
     {
         policy.RequireClaim("permission", "usuario.read");
     });
+});
+
+builder.Services.AddHttpClient<IOllamaService, OllamaService>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<IOptions<OllamaOptions>>().Value;
+    client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromMinutes(5);
 });
 
 var app = builder.Build();
